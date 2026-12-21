@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>太陽系軌道學習</title>
+<meta name="claude:search" content="互動式太陽系學習演示，太陽與八大行星沿軌道繞行的動畫。可播放、暫停、調整速度，點擊或輕觸行星可看到名稱、直徑、與太陽的平均距離和公轉週期。動畫大小與距離為示意比例，資訊面板與下方表格顯示 NASA 真實數值。類似天文館的太陽系模型或行星儀。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#070b18;--panel:#10172d;--line:#24304f;--ink:#eef1f8;--mute:#a3aecb;--sun:#ffc247;--sup:#7fb0ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sup)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:22px 0 10px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.08;margin:0;font-weight:900;letter-spacing:.01em}
+header p{margin:8px 0 0;color:var(--mute);max-width:60ch}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding-bottom:18px}
+@media(min-width:900px){.stage{grid-template-columns:minmax(0,1fr) 330px;align-items:start}}
+.sky{position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 50%,#15204a 0,#0a1027 45%,#060914 100%);border:1px solid var(--line)}
+canvas{display:block;width:100%;height:min(74vh,660px);min-height:380px;touch-action:manipulation;cursor:default}
+.badge{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.badge span{background:rgba(7,11,24,.78);border:1px solid #ffc24766;color:#ffe2a3;border-radius:999px;padding:3px 10px;font-size:13px;line-height:1.5}
+.clock{position:absolute;left:12px;bottom:12px;background:rgba(7,11,24,.78);border-radius:10px;padding:4px 10px;font-size:14px;color:var(--mute);pointer-events:none}
+@media(max-width:700px){canvas{height:calc(100vw + 70px);max-height:none;min-height:0}.badge span{font-size:12px;padding:2px 8px}.clock{font-size:13px}}
+.clock b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{border-color:#41548a}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#play{background:var(--sun);color:#1a1300;border-color:var(--sun);font-weight:700;min-width:96px}
+.speeds{display:flex;flex-wrap:wrap;gap:6px}
+.speeds button[aria-pressed=true]{border-color:var(--sun);color:var(--sun)}
+.slider{display:flex;align-items:center;gap:10px;flex:1 1 220px}
+.slider label{font-size:14px;color:var(--mute);white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--sun);height:44px;font-size:16px}
+#spd{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{min-height:40px;padding:0 12px;font-size:15px;display:flex;align-items:center;gap:6px}
+.chips i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chips button[aria-pressed=true]{border-color:var(--sun);background:#1b2445}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+aside h2{margin:0;font-size:30px;line-height:1.1}
+aside .en{color:var(--mute);font-size:15px}
+.dot{width:44px;height:44px;border-radius:50%;flex:none}
+.head{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+dl{margin:0;display:grid;gap:10px}
+dl div{border-top:1px solid var(--line);padding-top:10px}
+dt{font-size:14px;color:var(--mute)}
+dd{margin:0;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}
+dd small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
+.hint{color:var(--mute);font-size:15px;margin:0}
+.real{font-size:13px;color:#ffe2a3;margin:12px 0 0}
+section{padding:26px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(24px,3.4vw,34px);line-height:1.15;margin:0 0 6px}
+section>p,.lead{color:var(--mute);margin:0 0 14px;max-width:70ch}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:4.5em minmax(0,1fr) 7.5em;gap:8px;align-items:center;font-size:14px}
+.bar .t{height:14px;background:#18213f;border-radius:7px;overflow:hidden}
+.bar .t i{display:block;height:100%;border-radius:7px;min-width:3px}
+.bar .v{text-align:end;font-variant-numeric:tabular-nums;color:var(--mute)}
+.two{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+h3{margin:0 0 8px;font-size:18px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:end}
+th:first-child,td:first-child{text-align:start}
+th{font-size:14px;color:var(--mute);font-weight:500}
+ul.scale{margin:0;padding-left:1.2em;display:grid;gap:6px;max-width:75ch}
+ul.scale b{color:var(--sun)}
+footer{padding:20px 0 40px;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:3.6em minmax(0,1fr) 6.6em}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>太陽系軌道學習</h1>
+<p>八顆行星正在繞著太陽轉。點一下（或用手指點）任何一顆行星或太陽，就能看到它的真實大小、與太陽的距離和公轉一圈要多久。</p>
+</header>
+
+<div class="stage">
+<div>
+<div class="sky">
+<canvas id="sky" aria-label="太陽系軌道動畫，點擊行星可查看資料" role="img"></canvas>
+<div class="badge"><span>示意比例，非真實比例：大小與距離已縮放</span><span>轉動快慢的比例是真實的</span></div>
+<div class="clock">模擬經過 <b id="days">0</b> 天（約 <b id="yrs">0.0</b> 個地球年）</div>
+</div>
+<div class="ctl">
+<button id="play" type="button" aria-pressed="true">暫停</button>
+<div class="speeds" id="presets"></div>
+<button id="reset" type="button">重設</button>
+</div>
+<div class="ctl">
+<div class="slider"><label for="speed">速度</label><input id="speed" type="range" min="0" max="100" step="0.5" value="41.5" aria-describedby="spd"><span id="spd"></span></div>
+</div>
+<div class="chips" id="chips" aria-label="選擇天體"></div>
+</div>
+
+<aside id="info" aria-live="polite"></aside>
+</div>
+</div>
+
+<div class="wrap">
+<section>
+<h2>如果用真實比例畫，螢幕根本放不下</h2>
+<p class="lead">下面兩組長條是按照真實數值畫的。海王星離太陽的距離是水星的約 78 倍；木星直徑是水星的約 29 倍，而太陽直徑又是木星的約 9.7 倍。所以上面的動畫只能縮放成示意圖。</p>
+<div class="two">
+<div><h3>與太陽的平均距離（以海王星為 100%）</h3><div class="bars" id="distBars"></div></div>
+<div><h3>直徑（以木星為 100%）</h3><div class="bars" id="sizeBars"></div></div>
+</div>
+</section>
+
+<section>
+<h2>八大行星真實數值</h2>
+<p class="lead">數值取自 NASA 行星資料表（Planetary Fact Sheet）。「地球倍數」和「地球年」是用表中數值換算的。</p>
+<table class="stack">
+<thead><tr><th>行星</th><th>直徑（公里）</th><th>平均距離（百萬公里）</th><th>距離（天文單位）</th><th>公轉週期（地球日）</th><th>公轉週期（地球年）</th></tr></thead>
+<tbody id="tbl"></tbody>
+</table>
+</section>
+
+<section>
+<h2>動畫做了哪些縮放</h2>
+<ul class="scale">
+<li><b>距離：</b>八條軌道改成平均間隔排列，只保留由近到遠的順序。真實距離差非常大（見上方長條）。</li>
+<li><b>行星大小：</b>用直徑的平方根來畫，所以大的仍然比小的大，但差距被縮小。例如木星真實直徑約是地球的 11.2 倍，動畫裡只畫成約 3.3 倍。</li>
+<li><b>太陽大小：</b>太陽被畫得比真實小非常多（真實直徑約是地球的 109 倍）。</li>
+<li><b>時間：</b>可以用速度控制調整「1 秒等於幾天」。各行星之間轉動快慢的比例是依照真實公轉週期計算的。</li>
+<li><b>軌道形狀與位置：</b>真實軌道是稍微橢圓、也不完全在同一平面；這裡畫成正圓。行星的起始位置是示意的，不是今天的實際位置。</li>
+</ul>
+</section>
+
+<footer>
+資料來源：NASA Space Science Data Coordinated Archive，
+<a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/">Planetary Fact Sheet</a>（行星直徑、與太陽距離、公轉週期）、
+<a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html">Sun Fact Sheet</a>（太陽平均半徑 695,700 公里，本頁直徑為其 2 倍換算）。
+氣體巨行星的直徑為 NASA 表中所列數值。
+</footer>
+</div>
+
+<script>
+{
+const EARTH_D=12756, AU=149.6, YEAR=365.25;
+const SUN={id:'sun',zh:'太陽',en:'Sun',d:1391400,color:'#ffc247'};
+const P=[
+ {id:'mercury',zh:'水星',en:'Mercury',d:4879,dist:57.9,per:88.0,color:'#b9b2a7',a0:0.6},
+ {id:'venus',zh:'金星',en:'Venus',d:12104,dist:108.2,per:224.7,color:'#e9c98b',a0:2.4},
+ {id:'earth',zh:'地球',en:'Earth',d:12756,dist:149.6,per:365.2,color:'#4f9dff',a0:4.1},
+ {id:'mars',zh:'火星',en:'Mars',d:6792,dist:228.0,per:687.0,color:'#e2673f',a0:5.6},
+ {id:'jupiter',zh:'木星',en:'Jupiter',d:142984,dist:778.5,per:4331,color:'#d9a66f',a0:1.3},
+ {id:'saturn',zh:'土星',en:'Saturn',d:120536,dist:1432.0,per:10747,color:'#e8d18e',a0:3.3},
+ {id:'uranus',zh:'天王星',en:'Uranus',d:51118,dist:2867.0,per:30589,color:'#8fe0e6',a0:5.0},
+ {id:'neptune',zh:'海王星',en:'Neptune',d:49528,dist:4515.0,per:59800,color:'#5b7cff',a0:0.2}
+];
+const PRESETS=[[5,'慢'],[30,'標準'],[365,'快'],[3650,'很快']];
+const MAXD=3650, LMAX=Math.log10(MAXD);
+const fmt=(n,dg=0)=>n.toLocaleString('zh-TW',{minimumFractionDigits:dg,maximumFractionDigits:dg});
+const $=id=>document.getElementById(id);
+const cv=$('sky'), ctx=cv.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let st={t:0,playing:!reduce,v:41.5,sel:'earth'};
+const daysPerSec=()=>Math.pow(10,LMAX*st.v/100);
+
+let W=0,H=0,dpr=1,geo={cx:0,cy:0,sunR:0,orb:[],pr:[]};
+function layout(){
+ const r=cv.getBoundingClientRect();
+ dpr=Math.min(window.devicePixelRatio||1,2);W=r.width;H=r.height;
+ cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+ const top=(document.querySelector('.badge')?.offsetHeight||30)+16, bot=H-(document.querySelector('.clock')?.offsetHeight||28)-14;
+ const R=Math.min(W/2-10,(bot-top)/2)-6, sunR=Math.max(12,R*0.085), r0=sunR+Math.max(14,R*0.07);
+ geo={cx:W/2,cy:(top+bot)/2,sunR,orb:P.map((p,i)=>r0+i*(R-r0)/(P.length-1)),
+  pr:P.map(p=>Math.max(2.6,R/80*Math.sqrt(p.d/EARTH_D)))};
+}
+function pos(i){
+ const p=P[i], ang=p.a0+2*Math.PI*st.t/p.per;
+ return {x:geo.cx+geo.orb[i]*Math.cos(ang), y:geo.cy-geo.orb[i]*Math.sin(ang)};
+}
+function draw(){
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ const {cx,cy,sunR}=geo;
+ ctx.lineWidth=1;
+ P.forEach((p,i)=>{ctx.beginPath();ctx.arc(cx,cy,geo.orb[i],0,7);ctx.strokeStyle=p.id===st.sel?'rgba(255,194,71,.75)':'rgba(160,180,230,.22)';ctx.lineWidth=p.id===st.sel?1.6:1;ctx.stroke();});
+ const g=ctx.createRadialGradient(cx,cy,0,cx,cy,sunR*2.4);
+ g.addColorStop(0,'rgba(255,214,120,.55)');g.addColorStop(1,'rgba(255,170,40,0)');
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,sunR*2.4,0,7);ctx.fill();
+ ctx.fillStyle='#ffc247';ctx.beginPath();ctx.arc(cx,cy,sunR,0,7);ctx.fill();
+ if(st.sel==='sun'){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,sunR+5,0,7);ctx.stroke();}
+ const small=W<520;
+ ctx.font=(small?12:13)+'px "Noto Sans TC",sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
+ P.forEach((p,i)=>{
+  const {x,y}=pos(i), r=geo.pr[i];
+  if(p.id==='saturn'){ctx.save();ctx.translate(x,y);ctx.scale(1,.38);ctx.strokeStyle='rgba(232,209,142,.8)';ctx.lineWidth=r*.5;ctx.beginPath();ctx.arc(0,0,r*1.8,0,7);ctx.stroke();ctx.restore();}
+  const sh=ctx.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);
+  sh.addColorStop(0,'#fff');sh.addColorStop(.25,p.color);sh.addColorStop(1,shade(p.color));
+  ctx.fillStyle=sh;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  if(p.id===st.sel){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r+5,0,7);ctx.stroke();}
+  ctx.fillStyle=p.id===st.sel?'#ffe2a3':'rgba(230,236,250,.85)';
+  ctx.fillText(p.zh,x,y+r+(p.id==='saturn'?r*.4:0)+5);
+ });
+}
+function shade(h){const n=parseInt(h.slice(1),16);const f=c=>Math.round(c*.45);return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`}
+
+function info(){
+ const b=st.sel==='sun'?SUN:P.find(p=>p.id===st.sel);
+ let h=`<div class="head"><div class="dot" style="background:radial-gradient(circle at 35% 35%,#fff,${b.color} 30%,${shade(b.color)})"></div><div><h2>${b.zh}</h2><div class="en">${b.en}</div></div></div><dl>`;
+ h+=`<div><dt>直徑</dt><dd>${fmt(b.d)} 公里<small>約是地球的 ${fmt(b.d/EARTH_D,b.d<EARTH_D?2:1)} 倍</small></dd></div>`;
+ if(b.id==='sun'){
+  h+=`<div><dt>位置</dt><dd>太陽系中心<small>八大行星都繞著它公轉</small></dd></div></dl><p class="real">直徑由 NASA 太陽平均半徑 695,700 公里乘以 2 換算。</p>`;
+ }else{
+  const laps=st.t/b.per;
+  h+=`<div><dt>與太陽的平均距離</dt><dd>${fmt(b.dist,1)} 百萬公里<small>約 ${fmt(b.dist/AU,2)} 天文單位（地球到太陽 = 1）</small></dd></div>`;
+  h+=`<div><dt>公轉週期（繞太陽一圈）</dt><dd>${fmt(b.per,b.per<1000?1:0)} 地球日<small>約 ${fmt(b.per/YEAR,b.per<YEAR*2?2:1)} 個地球年</small></dd></div>`;
+  h+=`<div><dt>在這段動畫裡</dt><dd id="laps">已繞 ${fmt(laps,1)} 圈</dd></div></dl><p class="real">以上為 NASA 真實數值；畫面上的大小與距離是示意比例。</p>`;
+ }
+ $('info').innerHTML=h;
+ document.querySelectorAll('#chips button').forEach(c=>c.setAttribute('aria-pressed',c.dataset.id===st.sel));
+}
+function select(id){st.sel=id;info();draw();save();}
+
+function hit(e){
+ const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+ let best=null,bd=1e9;
+ P.forEach((p,i)=>{const q=pos(i), d=Math.hypot(q.x-x,q.y-y), lim=Math.max(geo.pr[i]+10,22);if(d<lim&&d<bd){bd=d;best=p.id}});
+ if(!best&&Math.hypot(x-geo.cx,y-geo.cy)<geo.sunR+8)best='sun';
+ return best;
+}
+cv.addEventListener('pointerdown',e=>{const id=hit(e);if(id)select(id)});
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')cv.style.cursor=hit(e)?'pointer':'default'});
+
+function setPlay(on){st.playing=on;$('play').textContent=on?'暫停':'播放';$('play').setAttribute('aria-pressed',on);save();}
+$('play').addEventListener('click',()=>setPlay(!st.playing));
+$('reset').addEventListener('click',()=>{st.t=0;draw();clock();info();save();});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|BUTTON|TEXTAREA/.test(document.activeElement?.tagName||'')){e.preventDefault();setPlay(!st.playing)}});
+
+function speedUI(){
+ const d=daysPerSec();
+ $('spd').textContent=`1 秒 = ${d<10?fmt(d,1):fmt(d)} 天`;
+ $('speed').value=st.v;
+ document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.d-d)/d<0.02));
+}
+$('presets').innerHTML=PRESETS.map(([d,l])=>`<button type="button" data-d="${d}">${l}</button>`).join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.v=100*Math.log10(+b.dataset.d)/LMAX;speedUI();save();});
+$('speed').addEventListener('input',e=>{st.v=+e.target.value;speedUI();save();});
+
+$('chips').innerHTML=[SUN,...P].map(b=>`<button type="button" data-id="${b.id}" aria-pressed="false"><i style="background:${b.color}"></i>${b.zh}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)select(b.dataset.id)});
+
+function clock(){$('days').textContent=fmt(Math.floor(st.t));$('yrs').textContent=fmt(st.t/YEAR,1);const l=$('laps');if(l){const p=P.find(p=>p.id===st.sel);if(p)l.textContent=`已繞 ${fmt(st.t/p.per,1)} 圈`;}}
+
+const maxDist=P[7].dist, maxD=P[4].d;
+$('distBars').innerHTML=P.map(p=>`<div class="bar"><span>${p.zh}</span><span class="t"><i style="width:${p.dist/maxDist*100}%;background:${p.color}"></i></span><span class="v">${fmt(p.dist/AU,2)} AU</span></div>`).join('');
+$('sizeBars').innerHTML=P.map(p=>`<div class="bar"><span>${p.zh}</span><span class="t"><i style="width:${p.d/maxD*100}%;background:${p.color}"></i></span><span class="v">${fmt(p.d)} km</span></div>`).join('');
+$('tbl').innerHTML=P.map(p=>`<tr><td>${p.zh} <span style="color:var(--mute)">${p.en}</span></td><td>${fmt(p.d)}</td><td>${fmt(p.dist,1)}</td><td>${fmt(p.dist/AU,2)}</td><td>${fmt(p.per,p.per<1000?1:0)}</td><td>${fmt(p.per/YEAR,2)}</td></tr>`).join('');
+
+let snapT=0;
+function save(){window.claude?.hot?.snapshot?.(()=>({t:st.t,playing:st.playing,v:st.v,sel:st.sel}))}
+
+let last=0,acc=0;
+function frame(ts){
+ const dt=last?Math.min((ts-last)/1000,0.1):0;last=ts;
+ if(st.playing){st.t+=dt*daysPerSec();draw();acc+=dt;if(acc>0.2){acc=0;clock();}}
+ requestAnimationFrame(frame);
+}
+function start(d){
+ if(d&&typeof d.t==='number'){st.t=d.t;st.playing=!!d.playing;st.v=+d.v||st.v;if(d.sel)st.sel=d.sel;}
+ layout();setPlay(st.playing);speedUI();info();draw();clock();
+ const ro=new ResizeObserver(()=>{layout();draw();});ro.observe(cv);
+ document.fonts?.ready?.then(draw);
+ requestAnimationFrame(frame);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
